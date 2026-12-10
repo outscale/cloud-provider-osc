@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/outscale/goutils/k8s/tags"
-	"github.com/outscale/osc-sdk-go/v3/pkg/osc"
+	"github.com/outscale/osc-sdk-go/services/osc/v3"
 )
 
 func countRoleTags(t []osc.ResourceTag) int {

@@ -15,9 +15,8 @@ import (
 	"github.com/outscale/cloud-provider-osc/ccm/oapi"
 	"github.com/outscale/goutils/k8s/sdk"
 	"github.com/outscale/goutils/k8s/tags"
-	"github.com/outscale/goutils/sdk/metadata"
 	"github.com/outscale/goutils/sdk/ptr"
-	"github.com/outscale/osc-sdk-go/v3/pkg/osc"
+	"github.com/outscale/osc-sdk-go/services/osc/v3"
 	"github.com/samber/lo"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clientset "k8s.io/client-go/kubernetes"
@@ -46,7 +45,7 @@ func New(ctx context.Context, clusterID string, remote bool, opts ...sdk.Options
 			return nil, errors.New("OSC_CLUSTER_ID needs to be configured in remote setups")
 		}
 	} else {
-		id, err := metadata.GetInstanceID(ctx)
+		id, err := api.Metadata().GetInstanceID(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("get metadata: %w", err)
 		}
