@@ -10,7 +10,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/outscale/goutils/sdk/metadata"
+	"github.com/outscale/cloud-provider-osc/ccm/utils"
+	"github.com/outscale/goutils/k8s/sdk"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -37,8 +38,13 @@ func SetLabels(ctx context.Context, name string) error {
 	if err != nil {
 		return fmt.Errorf("fetch nodes: %w", err)
 	}
+	ua := "osc-labeller/" + utils.GetVersion()
+	metaClient, err := sdk.NewMetadataClient(ctx, ua)
+	if err != nil {
+		return fmt.Errorf("fetch cluster metadata: %w", err)
+	}
 	labels := map[string]string{}
-	cluster, err := metadata.GetPlacementCluster(ctx)
+	cluster, err := metaClient.GetPlacementCluster(ctx)
 	if err != nil {
 		return fmt.Errorf("fetch cluster metadata: %w", err)
 	}
@@ -46,7 +52,7 @@ func SetLabels(ctx context.Context, name string) error {
 	if cluster != node.Labels[ClusterLabel] {
 		labels[ClusterLabel] = cluster
 	}
-	server, err := metadata.GetPlacementServer(ctx)
+	server, err := metaClient.GetPlacementServer(ctx)
 	if err != nil {
 		return fmt.Errorf("fetch server metadata: %w", err)
 	}

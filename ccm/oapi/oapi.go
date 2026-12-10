@@ -10,7 +10,7 @@ import (
 	"errors"
 	"strings"
 
-	osc "github.com/outscale/osc-sdk-go/v3/pkg/osc"
+	osc "github.com/outscale/osc-sdk-go/services/osc/v3"
 )
 
 func GetPublicIp(ctx context.Context, idOrIP string, c osc.ClientInterface) (ip string, err error) {

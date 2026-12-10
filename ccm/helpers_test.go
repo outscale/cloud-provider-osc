@@ -14,15 +14,18 @@ import (
 	oapimocks "github.com/outscale/cloud-provider-osc/ccm/oapi/mocks"
 	"github.com/outscale/goutils/k8s/role"
 	"github.com/outscale/goutils/k8s/tags"
+	"github.com/outscale/goutils/sdk/mocks_metadata"
 	"github.com/outscale/goutils/sdk/mocks_osc"
-	"github.com/outscale/osc-sdk-go/v3/pkg/osc"
+	"github.com/outscale/osc-sdk-go/services/metadata/v3"
+	"github.com/outscale/osc-sdk-go/services/osc/v3"
 	"go.uber.org/mock/gomock"
 	v1 "k8s.io/api/core/v1"
 )
 
 type MockOAPIClient struct {
-	oapi *mocks_osc.MockClient
-	lb   *oapimocks.MockLBU
+	oapi     *mocks_osc.MockClient
+	lb       *oapimocks.MockLBU
+	metadata metadata.ClientInterface
 }
 
 func (m MockOAPIClient) OAPI() osc.ClientInterface {
@@ -33,11 +36,16 @@ func (m MockOAPIClient) LBU() oapi.LBU {
 	return m.lb
 }
 
+func (m MockOAPIClient) Metadata() metadata.ClientInterface {
+	return m.metadata
+}
+
 func newAPI(t *testing.T, self *cloud.VM, clusterID []string) (*cloud.Cloud, *mocks_osc.MockClient, *oapimocks.MockLBU) {
 	ctrl := gomock.NewController(t)
 	oa := mocks_osc.NewMockClient(ctrl)
 	lb := oapimocks.NewMockLBU(ctrl)
-	c := cloud.NewWith(MockOAPIClient{oapi: oa, lb: lb}, self, clusterID)
+	meta := mocks_metadata.NewClient(t)
+	c := cloud.NewWith(MockOAPIClient{oapi: oa, lb: lb, metadata: meta}, self, clusterID)
 	return c, oa, lb
 }
 
