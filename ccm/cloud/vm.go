@@ -7,10 +7,12 @@ package cloud
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
 
+	"github.com/outscale/goutils/k8s/batch"
 	"github.com/outscale/goutils/k8s/tags"
 	"github.com/outscale/goutils/sdk/ptr"
 	"github.com/outscale/osc-sdk-go/services/osc/v3"
@@ -148,7 +150,7 @@ func (c *Cloud) GetVMsByNodeName(ctx context.Context, nodeNames ...string) ([]VM
 	})
 	switch {
 	case err != nil:
-		return nil, fmt.Errorf("unable to find vms by node name: %w", err)
+		return nil, fmt.Errorf("find vms by node name: %w", err)
 	case len(*resp.Vms) == 0:
 		return nil, nil
 	}
@@ -169,7 +171,7 @@ func (c *Cloud) GetVMsByNodeName(ctx context.Context, nodeNames ...string) ([]VM
 func (c *Cloud) GetVMByProviderID(ctx context.Context, providerID string) (*VM, error) {
 	_, vmID, err := ParseProviderID(providerID)
 	if err != nil {
-		return nil, fmt.Errorf("GetVmByProviderID: %w", err)
+		return nil, fmt.Errorf("find vm by provider id: %w", err)
 	}
 	if !strings.HasPrefix(vmID, "i-") {
 		klog.FromContext(ctx).V(3).Info("Seems node is not running on an Outscale VM", "providerID", providerID)
@@ -185,7 +187,7 @@ func (c *Cloud) GetVMsByProviderID(ctx context.Context, providerIDs ...string) (
 	for _, providerID := range providerIDs {
 		_, id, err := ParseProviderID(providerID)
 		if err != nil {
-			return nil, fmt.Errorf("GetVmByProviderID: %w", err)
+			return nil, fmt.Errorf("find vms by provider id: %w", err)
 		}
 		if !strings.HasPrefix(id, "i-") {
 			continue
@@ -201,19 +203,20 @@ func (c *Cloud) GetVMsByProviderID(ctx context.Context, providerIDs ...string) (
 // GetVMByID returns the instance with the specified id
 // Like findInstanceByNodeName, but returns error if node not found
 func (c *Cloud) GetVMByID(ctx context.Context, vmID string) (*VM, error) {
-	vms, err := c.GetVMsByID(ctx, vmID)
+	vm, err := c.vmBatcher.Read(ctx, vmID)
 	switch {
 	case err != nil:
-		return nil, fmt.Errorf("unable to find vm by node name: %w", err)
-	case len(vms) == 0:
+		return nil, fmt.Errorf("find vm by id: %w", err)
+	case errors.Is(err, batch.ErrNotFound):
 		return nil, cloudprovider.InstanceNotFound
 	default:
-		return &vms[0], nil
+		return FromOscVm(vm), nil
 	}
 }
 
 // GetVMsByID returns the instances with the specified id
 // Like findInstanceByNodeName, but returns error if node not found
+// No need to batch here, this is only called during LBU creation/updates.
 func (c *Cloud) GetVMsByID(ctx context.Context, vmIDs ...string) ([]VM, error) {
 	resp, err := c.api.OAPI().ReadVms(ctx, osc.ReadVmsRequest{
 		Filters: &osc.FiltersVm{
@@ -221,7 +224,7 @@ func (c *Cloud) GetVMsByID(ctx context.Context, vmIDs ...string) ([]VM, error) {
 		},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("unable to find vm by node name: %w", err)
+		return nil, fmt.Errorf("find vm by node name: %w", err)
 	}
 	vms := make([]VM, 0, len(*resp.Vms))
 	for _, sdkVM := range *resp.Vms {

@@ -121,6 +121,7 @@ func TestNodeAddressesByProviderID(t *testing.T) {
 			Filters: &osc.FiltersVm{
 				VmIds: &[]string{"i-foo"},
 			},
+			ResultsPerPage: new(1),
 		})).
 		Return(&osc.ReadVmsResponse{Vms: &[]osc.Vm{*sdkvm}}, nil)
 	p := ccm.NewProviderWith(c, nil, ccm.Options{}, &sync.WaitGroup{})
@@ -150,6 +151,7 @@ func TestInstanceTypeByProviderID(t *testing.T) {
 			Filters: &osc.FiltersVm{
 				VmIds: &[]string{"i-foo"},
 			},
+			ResultsPerPage: new(1),
 		})).
 		Return(&osc.ReadVmsResponse{Vms: &[]osc.Vm{*sdkvm}}, nil)
 	p := ccm.NewProviderWith(c, nil, ccm.Options{}, &sync.WaitGroup{})

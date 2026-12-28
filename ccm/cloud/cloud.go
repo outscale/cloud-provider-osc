@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/outscale/cloud-provider-osc/ccm/oapi"
+	"github.com/outscale/goutils/k8s/batch"
 	"github.com/outscale/goutils/k8s/sdk"
 	"github.com/outscale/goutils/k8s/tags"
 	"github.com/outscale/goutils/sdk/ptr"
@@ -23,10 +25,14 @@ import (
 	"k8s.io/klog/v2"
 )
 
+const DefaultReadInterval = time.Second
+
 type Cloud struct {
 	api       oapi.Clienter
 	Self      *VM
 	clusterID []string
+
+	vmBatcher *batch.BatcherByID[osc.Vm]
 }
 
 func New(ctx context.Context, clusterID string, remote bool, opts ...sdk.Options) (*Cloud, error) {
@@ -34,7 +40,17 @@ func New(ctx context.Context, clusterID string, remote bool, opts ...sdk.Options
 	if err != nil {
 		return nil, fmt.Errorf("init cloud: %w", err)
 	}
-	c := &Cloud{api: api}
+	interval := DefaultReadInterval
+	if len(opts) > 0 && opts[0].ReadInterval > 0 {
+		interval = opts[0].ReadInterval
+	}
+	c := &Cloud{
+		api:       api,
+		vmBatcher: batch.NewVmBatcherByID(interval, api.OAPI()),
+	}
+	logger := klog.FromContext(ctx)
+	logger.V(5).Info("Starting batcher")
+	go c.vmBatcher.Run(ctx)
 
 	if clusterID != "" {
 		c.clusterID = []string{clusterID}
@@ -54,7 +70,7 @@ func New(ctx context.Context, clusterID string, remote bool, opts ...sdk.Options
 			return nil, fmt.Errorf("error finding self: %w", err)
 		}
 		if self.NetID == nil {
-			klog.FromContext(ctx).Info("Running in public cloud... LoadBalancer creation will not be possible")
+			logger.V(1).Info("Running in public cloud... LoadBalancer creation will not be possible")
 		}
 		c.Self = self
 		if clusterID == "" {
@@ -84,15 +100,19 @@ func New(ctx context.Context, clusterID string, remote bool, opts ...sdk.Options
 	return c, nil
 }
 
-func NewWith(api oapi.Clienter, self *VM, clusterID []string) *Cloud {
-	return &Cloud{
+func NewWith(ctx context.Context, api oapi.Clienter, self *VM, clusterID []string) *Cloud {
+	c := &Cloud{
 		api:       api,
 		Self:      self,
 		clusterID: clusterID,
+		vmBatcher: batch.NewVmBatcherByID(time.Second, api.OAPI()),
 	}
+	go c.vmBatcher.Run(ctx)
+	return c
 }
 
 func (c *Cloud) Initialize(ctx context.Context, kube clientset.Interface) {
+	// compute clusterID if not already set
 	if len(c.clusterID) > 0 {
 		return
 	}
