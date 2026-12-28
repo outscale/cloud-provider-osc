@@ -80,3 +80,16 @@ customClusterID: ''
 
 # -- Set this if the CCM runs outside the cluster, on a hosted control-plane.
 remote: false
+
+workers:
+  # -- Number of workers synchronizing node status. You may need to raise the number on large clusters.
+  node: 2
+  # -- Number of workers synchronizing service load-balancers.
+  service: 1
+
+# -- Specifies how often the controller updates node status.
+nodeRefreshInterval: 5m
+
+# -- Specifies the interval between 2 batched API queries made by node controllers.
+# This value must be set to an empty value if deploying CCM versions v1.x.10 or earlier.
+nodeRequestsBatchInterval: 1s
