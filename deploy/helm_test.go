@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
@@ -25,7 +26,7 @@ import (
 )
 
 func getHelmSpecs(t *testing.T, vars []string) []runtime.Object {
-	args := []string{"template", "--debug", "--set", "image.tag=foo"}
+	args := []string{"template", "--debug", "--set", "image.tag=v0.0.0-dev@sha256:foo"}
 	if len(vars) > 0 {
 		args = append(args, "--set", strings.Join(vars, ","))
 	}
@@ -345,6 +346,57 @@ func TestHelmTemplate(t *testing.T) {
 			Name:  "OSC_CLUSTER_ID",
 			Value: "foo",
 		})
+	})
+	t.Run("A default number of workers is configured", func(t *testing.T) {
+		specs := getHelmSpecs(t, nil)
+		require.IsType(t, &appsv1.DaemonSet{}, specs[4])
+		ds := specs[4].(*appsv1.DaemonSet)
+		require.Len(t, ds.Spec.Template.Spec.Containers, 1)
+		assert.Contains(t, ds.Spec.Template.Spec.Containers[0].Command, "--concurrent-node-syncs=2")
+		assert.Contains(t, ds.Spec.Template.Spec.Containers[0].Command, "--concurrent-service-syncs=1")
+	})
+	t.Run("The number of workers may be raised", func(t *testing.T) {
+		specs := getHelmSpecs(t, []string{"workers.node=2", "workers.service=3"})
+		require.IsType(t, &appsv1.DaemonSet{}, specs[4])
+		ds := specs[4].(*appsv1.DaemonSet)
+		require.Len(t, ds.Spec.Template.Spec.Containers, 1)
+		assert.Contains(t, ds.Spec.Template.Spec.Containers[0].Command, "--concurrent-node-syncs=2")
+		assert.Contains(t, ds.Spec.Template.Spec.Containers[0].Command, "--concurrent-service-syncs=3")
+	})
+	t.Run("A default refresh interval is configured", func(t *testing.T) {
+		specs := getHelmSpecs(t, nil)
+		require.IsType(t, &appsv1.DaemonSet{}, specs[4])
+		ds := specs[4].(*appsv1.DaemonSet)
+		require.Len(t, ds.Spec.Template.Spec.Containers, 1)
+		assert.Contains(t, ds.Spec.Template.Spec.Containers[0].Command, "--node-status-update-frequency=5m")
+	})
+	t.Run("The refresh interval may be changed", func(t *testing.T) {
+		specs := getHelmSpecs(t, []string{"nodeRefreshInterval=2m"})
+		require.IsType(t, &appsv1.DaemonSet{}, specs[4])
+		ds := specs[4].(*appsv1.DaemonSet)
+		require.Len(t, ds.Spec.Template.Spec.Containers, 1)
+		assert.Contains(t, ds.Spec.Template.Spec.Containers[0].Command, "--node-status-update-frequency=2m")
+	})
+	t.Run("A default batch interval is configured", func(t *testing.T) {
+		specs := getHelmSpecs(t, nil)
+		require.IsType(t, &appsv1.DaemonSet{}, specs[4])
+		ds := specs[4].(*appsv1.DaemonSet)
+		require.Len(t, ds.Spec.Template.Spec.Containers, 1)
+		assert.Contains(t, ds.Spec.Template.Spec.Containers[0].Command, "--oapi-read-interval=1s")
+	})
+	t.Run("The batch interval may be changed", func(t *testing.T) {
+		specs := getHelmSpecs(t, []string{"nodeRequestsBatchInterval=2s"})
+		require.IsType(t, &appsv1.DaemonSet{}, specs[4])
+		ds := specs[4].(*appsv1.DaemonSet)
+		require.Len(t, ds.Spec.Template.Spec.Containers, 1)
+		assert.Contains(t, ds.Spec.Template.Spec.Containers[0].Command, "--oapi-read-interval=2s")
+	})
+	t.Run("The batch interval may be removed", func(t *testing.T) {
+		specs := getHelmSpecs(t, []string{"nodeRequestsBatchInterval="})
+		require.IsType(t, &appsv1.DaemonSet{}, specs[4])
+		ds := specs[4].(*appsv1.DaemonSet)
+		require.Len(t, ds.Spec.Template.Spec.Containers, 1)
+		assert.False(t, lo.ContainsBy(ds.Spec.Template.Spec.Containers[0].Command, func(s string) bool { return strings.Contains(s, "oapi-read-interval") }))
 	})
 	t.Run("The secret containing access keys may be changed", func(t *testing.T) {
 		{

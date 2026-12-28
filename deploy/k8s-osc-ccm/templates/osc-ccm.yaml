@@ -147,6 +147,12 @@ spec:
             - --configure-cloud-routes=false
             - --cloud-provider=osc
             - -v={{ .Values.verbose }}
+            - --concurrent-node-syncs={{ .Values.workers.node }}
+            - --concurrent-service-syncs={{ .Values.workers.service }}
+            - --node-status-update-frequency={{ .Values.nodeRefreshInterval }}
+            {{- if and .Values.nodeRequestsBatchInterval }}
+            - --oapi-read-interval={{ .Values.nodeRequestsBatchInterval }}
+            {{- end }}
             {{- if .Values.remote }}
             - --remote
             {{- end }}
