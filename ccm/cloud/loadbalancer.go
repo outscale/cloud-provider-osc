@@ -445,12 +445,14 @@ func (c *Cloud) LoadBalancerExists(ctx context.Context, l *LoadBalancer) (bool, 
 	case len(lbus) == 0:
 		return false, nil
 	}
-	if !c.sameCluster(lbus[0].Tags) {
-		return false, fmt.Errorf("%w another cluster", ErrBelongsToSomeoneElse)
-	}
-	svcName := tags.GetServiceName(lbus[0].Tags)
-	if svcName != "" && svcName != l.ServiceName {
-		return false, fmt.Errorf("%w another service", ErrBelongsToSomeoneElse)
+	for i := range lbus {
+		if !c.sameCluster(lbus[i].Tags) {
+			return false, fmt.Errorf("%w another cluster", ErrBelongsToSomeoneElse)
+		}
+		svcName := tags.GetServiceName(lbus[i].Tags)
+		if svcName != "" && svcName != l.ServiceName {
+			return false, fmt.Errorf("%w another service", ErrBelongsToSomeoneElse)
+		}
 	}
 	return len(lbus) == l.Instances, nil
 }
