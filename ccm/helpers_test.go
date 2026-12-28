@@ -41,11 +41,12 @@ func (m MockOAPIClient) Metadata() metadata.ClientInterface {
 }
 
 func newAPI(t *testing.T, self *cloud.VM, clusterID []string) (*cloud.Cloud, *mocks_osc.MockClient, *oapimocks.MockLBU) {
+	t.Helper()
 	ctrl := gomock.NewController(t)
 	oa := mocks_osc.NewMockClient(ctrl)
 	lb := oapimocks.NewMockLBU(ctrl)
 	meta := mocks_metadata.NewClient(t)
-	c := cloud.NewWith(MockOAPIClient{oapi: oa, lb: lb, metadata: meta}, self, clusterID)
+	c := cloud.NewWith(t.Context(), MockOAPIClient{oapi: oa, lb: lb, metadata: meta}, self, clusterID)
 	return c, oa, lb
 }
 
